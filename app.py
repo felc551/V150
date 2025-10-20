@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-🚀 USBABC Creator V2.0 - Servidor Web Flask
-Sistema completamente redesenhado com arquitetura modular
+Sistema de Fine-Tuning - Servidor Web OTIMIZADO E COMPLETO
+Todas as rotas funcionais
 """
 
 import os
@@ -22,7 +22,6 @@ except ImportError:
     HAS_YAML = False
     logger = logging.getLogger(__name__)
     logger.warning("⚠️ PyYAML não instalado - usando configuração padrão")
-
 import gc
 import struct
 from pathlib import Path
@@ -36,37 +35,18 @@ try:
 except ImportError:
     print("[AVISO] Flask-CORS não encontrado. Execute: pip install flask-cors")
     HAS_CORS = False
-
 import threading
 import traceback
 from datetime import datetime
 import torch
-
-# ===== SISTEMA V2.0 - IMPORTAÇÕES PRINCIPAIS =====
-try:
-    from flask_integration import flask_integration
-    from usbabc_creator_v2 import USBAbcCreatorV2
-    USBABC_V2_AVAILABLE = True
-    print("✅ Sistema USBABC V2.0 carregado com sucesso")
-except ImportError as e:
-    print(f"❌ Erro ao carregar sistema V2.0: {e}")
-    USBABC_V2_AVAILABLE = False
-
-# ===== IMPORTAÇÕES LEGADAS (FALLBACK) =====
-try:
-    from gguf_requantizer import UniversalConverter, QuantizationConfig
-    from train import AITrainingSystem
-    from services.web_scraper import WebScraperService
-    from create_usbabc_model import create_usbabc_model, create_small_portuguese_model
-    from modeling_usbabc import USBABCForCausalLM
-    from configuration_usbabc import USBABCConfig
-    from transformers import AutoTokenizer, AutoModelForCausalLM
-    from universal_file_manager import get_file_manager
-    LEGACY_SYSTEM_AVAILABLE = True
-except ImportError as e:
-    print(f"⚠️ Sistema legado não disponível: {e}")
-    LEGACY_SYSTEM_AVAILABLE = False
-
+from gguf_requantizer import UniversalConverter, QuantizationConfig
+from train import AITrainingSystem
+from services.web_scraper import WebScraperService
+from create_usbabc_model import create_usbabc_model, create_small_portuguese_model
+from modeling_usbabc import USBABCForCausalLM
+from configuration_usbabc import USBABCConfig
+from transformers import AutoTokenizer, AutoModelForCausalLM
+from universal_file_manager import get_file_manager
 from dotenv import load_dotenv
 from data_processor import process_all_training_data
 from universal_model_loader import load_any_model, get_model_info
@@ -137,153 +117,107 @@ def cleanup_memory():
         torch.cuda.synchronize()
 
 
-def load_chat_model(model_path: str):
-    """
-    🚀 USBABC V2.0 - Carregamento de modelo para chat
-    Sistema híbrido com V2.0 + fallback legado
-    """
-    if not isinstance(model_path, str):
-        logger.error(f"❌ Erro: model_path recebido não é uma string. Tipo: {type(model_path)}, Valor: {model_path}")
-        return False
-    
-    try:
-        if app_state.get("chat_model"):
-            del app_state["chat_model"]
-            del app_state["chat_tokenizer"]
-            cleanup_memory()
-    except Exception as e:
-        logger.warning(f"⚠️ Erro ao limpar modelo anterior: {e}")
-    
-    logger.info(f"📦 Carregando modelo: {model_path}")
-    
-    # ===== TENTAR SISTEMA V2.0 PRIMEIRO =====
-    if USBABC_V2_AVAILABLE:
+    def load_chat_model(model_path: str):
+        """Carrega modelo para chat otimizado"""
+        if not isinstance(model_path, str):
+            logger.error(f"❌ Erro: model_path recebido não é uma string. Tipo: {type(model_path)}, Valor: {model_path}")
+            return False
         try:
-            logger.info("🚀 Tentando carregamento via sistema V2.0...")
-            result = flask_integration.load_model_for_chat(model_path)
-            
-            if result['success']:
-                logger.info("✅ Modelo carregado com sucesso via sistema V2.0")
-                app_state["model_path"] = model_path
-                app_state["model_loaded"] = True
-                app_state["model_type"] = "usbabc_v2"
-                app_state["validation_report"] = result.get("validation_report")
-                return True
-            else:
-                logger.warning(f"⚠️ Sistema V2.0 falhou: {result.get('error')}")
-        except Exception as e:
-            logger.warning(f"⚠️ Erro no sistema V2.0: {e}")
-    
-    # ===== FALLBACK PARA SISTEMA LEGADO =====
-    logger.info("⚠️ Usando sistema legado para carregamento...")
+            if app_state.get("chat_model"):
+                del app_state["chat_model"]
+                del app_state["chat_tokenizer"]
+                cleanup_memory()
+        
+        logger.info(f"📦 Carregando: {model_path}")
 
-    # GGUF
-    if model_path.endswith('.gguf'):
-        try:
-            from llama_cpp import Llama
-            logger.info("🔧 Carregando GGUF...")
-            
-            # Verificar se arquivo existe e é válido
-            if not os.path.exists(model_path):
-                logger.error(f"❌ Arquivo não encontrado: {model_path}")
-                return False
-            
-            file_size = os.path.getsize(model_path)
-            logger.info(f"📊 Tamanho do arquivo: {file_size / (1024**3):.2f} GB")
-            
-            # Verificar se é um arquivo GGUF válido
-            if not _validate_gguf_file(model_path):
-                logger.error(f"❌ Arquivo GGUF inválido ou corrompido: {model_path}")
-                return False
-            
-            # Converter caminho para formato correto
-            model_path = str(Path(model_path).resolve())
-            logger.info(f"📂 Caminho normalizado: {model_path}")
-            
-            n_gpu_layers = 0
-            if torch.cuda.is_available():
-                n_gpu_layers = 20
-                logger.info(f"🎮 GPU detectada - usando {n_gpu_layers} camadas")
-            
-            # Tentar carregar com diferentes configurações
+        # GGUF
+        if model_path.endswith('.gguf'):
             try:
-                llm = Llama(
-                    model_path=model_path,
-                    n_ctx=2048,
-                    n_threads=min(os.cpu_count() or 4, 8),
-                    n_gpu_layers=n_gpu_layers,
-                    n_batch=512,
-                    verbose=False,  # Desativar verbose para evitar spam
-                    use_mmap=True,
-                    use_mlock=False
-                )
-            except Exception as e1:
-                logger.warning(f"⚠️ Tentativa 1 falhou: {e1}")
-                logger.info("🔄 Tentando sem GPU...")
+                from llama_cpp import Llama
+                logger.info("🔧 Carregando GGUF...")
                 
+                # Verificar se arquivo existe e é válido
+                if not os.path.exists(model_path):
+                    logger.error(f"❌ Arquivo não encontrado: {model_path}")
+                    return False
+                
+                file_size = os.path.getsize(model_path)
+                logger.info(f"📊 Tamanho do arquivo: {file_size / (1024**3):.2f} GB")
+                
+                # Verificar se é um arquivo GGUF válido
+                if not _validate_gguf_file(model_path):
+                    logger.error(f"❌ Arquivo GGUF inválido ou corrompido: {model_path}")
+                    return False
+                
+                # Converter caminho para formato correto
+                model_path = str(Path(model_path).resolve())
+                logger.info(f"📂 Caminho normalizado: {model_path}")
+                
+                n_gpu_layers = 0
+                if torch.cuda.is_available():
+                    n_gpu_layers = 20
+                    logger.info(f"🎮 GPU detectada - usando {n_gpu_layers} camadas")
+                
+                # Tentar carregar com diferentes configurações
                 try:
-                    # Fallback sem GPU
                     llm = Llama(
                         model_path=model_path,
-                        n_ctx=1024,      # Contexto menor
-                        n_threads=min(os.cpu_count() or 4, 4),
-                        n_gpu_layers=0,  # Sem GPU
-                        n_batch=128,     # Batch muito menor
-                        verbose=False,
+                        n_ctx=2048,
+                        n_threads=min(os.cpu_count() or 4, 8),
+                        n_gpu_layers=n_gpu_layers,
+                        n_batch=512,
+                        verbose=False,  # Desativar verbose para evitar spam
                         use_mmap=True,
                         use_mlock=False
                     )
-                except Exception as e2:
-                    logger.error(f"❌ Todas as tentativas falharam: {e2}")
-                    logger.error("🔍 Possíveis causas:")
-                    logger.error("   - Arquivo GGUF corrompido ou incompleto")
-                    logger.error("   - Arquitetura de modelo não suportada")
-                    logger.error("   - Memória insuficiente")
-                    logger.error("   - Versão incompatível do llama-cpp-python")
-                    logger.info("🔄 Tentando carregar como modelo HuggingFace...")
-                    raise e2  # Re-raise para ser capturado pelo except externo
-            
-            
-            app_state['chat_model'] = llm
-            app_state['chat_tokenizer'] = None
-            app_state['model_type'] = 'gguf'
-            
-            logger.info("✅ GGUF carregado com sucesso")
-            return True
-            
-        except ImportError:
-            logger.error("❌ llama-cpp-python não instalado!")
-            logger.error("Instale com: pip install llama-cpp-python")
-            return False
-        except Exception as e:
-            logger.error(f"❌ Erro GGUF: {e}")
-            logger.info("🔄 Tentando carregar como modelo HuggingFace...")
-
-    # Hugging Face - Tentar carregar modelo SafeTensors/PyTorch
-    try:
-        from transformers import AutoModelForCausalLM, AutoTokenizer
-        logger.info("🔧 Tentando carregar como modelo HF...")
-        
-        # Detectar se é arquivo único ou diretório
-        if os.path.isfile(model_path):
-            # Se for arquivo GGUF, tentar encontrar diretório HuggingFace correspondente
-            if model_path.endswith('.gguf'):
-                # Remover extensão .gguf para encontrar diretório
-                model_dir = model_path[:-5]  # Remove '.gguf'
-                logger.info(f"📂 Arquivo GGUF detectado, procurando diretório HF: {model_dir}")
-                
-                if os.path.isdir(model_dir):
-                    config_path = os.path.join(model_dir, "config.json")
-                    if os.path.exists(config_path):
-                        logger.info(f"✅ Diretório HF encontrado: {model_dir}")
-                        model_path = model_dir
-                    else:
-                        logger.warning(f"⚠️ Diretório {model_dir} não contém config.json")
+                except Exception as e1:
+                    logger.warning(f"⚠️ Tentativa 1 falhou: {e1}")
+                    logger.info("🔄 Tentando sem GPU...")
+                    
+                    try:
+                        # Fallback sem GPU
+                        llm = Llama(
+                            model_path=model_path,
+                            n_ctx=1024,      # Contexto menor
+                            n_threads=min(os.cpu_count() or 4, 4),
+                            n_gpu_layers=0,  # Sem GPU
+                            n_batch=128,     # Batch muito menor
+                            verbose=False,
+                            use_mmap=True,
+                            use_mlock=False
+                        )
+                    except Exception as e2:
+                        logger.error(f"❌ Todas as tentativas falharam: {e2}")
+                        logger.error("🔍 Possíveis causas:")
+                        logger.error("   - Arquivo GGUF corrompido ou incompleto")
+                        logger.error("   - Arquitetura de modelo não suportada")
+                        logger.error("   - Memória insuficiente")
+                        logger.error("   - Versão incompatível do llama-cpp-python")
                         return False
-                else:
-                    logger.warning(f"⚠️ Diretório HF não encontrado: {model_dir}")
-                    return False
-            else:
+                
+                
+                app_state['chat_model'] = llm
+                app_state['chat_tokenizer'] = None
+                app_state['model_type'] = 'gguf'
+                
+                logger.info("✅ GGUF carregado com sucesso")
+                return True
+                
+            except ImportError:
+                logger.error("❌ llama-cpp-python não instalado!")
+                logger.error("Instale com: pip install llama-cpp-python")
+                return False
+            except Exception as e:
+                logger.error(f"❌ Erro GGUF: {e}")
+                return False
+
+        # Hugging Face - Tentar carregar modelo SafeTensors/PyTorch
+        try:
+            from transformers import AutoModelForCausalLM, AutoTokenizer
+            logger.info("🔧 Tentando carregar como modelo HF...")
+            
+            # Detectar se é arquivo único ou diretório
+            if os.path.isfile(model_path):
                 # Arquivo único - usar diretório pai
                 model_dir = os.path.dirname(model_path)
                 logger.info(f"📂 Arquivo único detectado, usando diretório: {model_dir}")
@@ -292,138 +226,146 @@ def load_chat_model(model_path: str):
                 config_path = os.path.join(model_dir, "config.json")
                 if not os.path.exists(config_path):
                     logger.warning(f"⚠️ Diretório {model_dir} não contém config.json. Não é um modelo HF completo.")
-                    return False
+                    # Não retornar False aqui, permitir que o from_pretrained falhe e seja capturado
+                    # Isso permite que o AutoTokenizer tente inferir, ou que o erro seja mais específico.
+                    # return False # Removido para permitir que o try-except capture o erro de forma mais granular
                     
                 model_path = model_dir
-        
-        # Validar que model_path é uma string antes de prosseguir
-        if not isinstance(model_path, str):
-            logger.error(f"❌ Erro: model_path não é uma string. Tipo: {type(model_path)}, Valor: {model_path}")
-            return False # Ou lidar com o erro de outra forma
-
-        # Carregar tokenizer com fallbacks seguros e validação de caminho
-        tokenizer = None
-        tokenizer_loaded = False
-        tokenizer_files = ["tokenizer.json", "tokenizer_config.json", "vocab.json", "special_tokens_map.json", "merges.txt", "added_tokens.json"]
-        
-        # Verificar a existência de arquivos comuns de tokenizer
-        has_tokenizer_files = False
-        if os.path.isdir(model_path):
-            for f_name in tokenizer_files:
-                if os.path.exists(os.path.join(model_path, f_name)):
-                    has_tokenizer_files = True
-                    break
-        
-        if not has_tokenizer_files:
-            logger.warning(f"⚠️ Nenhum arquivo de tokenizer comum encontrado em {model_path}. Tentando carregar mesmo assim, mas pode falhar.")
-
-        try:
-            logger.info(f"🔧 Tentando carregar AutoTokenizer de: {model_path} (use_fast=False)")
+            
+            # Validar que model_path é uma string antes de prosseguir
             if not isinstance(model_path, str):
-                raise TypeError(f"model_path para AutoTokenizer.from_pretrained (use_fast=False) não é uma string. Tipo: {type(model_path)}, Valor: {model_path}")
-            tokenizer = AutoTokenizer.from_pretrained(
-                model_path,
-                trust_remote_code=True,
-                local_files_only=True,
-                use_fast=False  # Evitar problemas com tokenizers rápidos
-            )
-            logger.info("✅ AutoTokenizer carregado")
-            tokenizer_loaded = True
-        except Exception as e1:
-            logger.warning(f"⚠️ AutoTokenizer (use_fast=False) falhou para {model_path}: {e1}")
+                logger.error(f"❌ Erro: model_path não é uma string. Tipo: {type(model_path)}, Valor: {model_path}")
+                return False # Ou lidar com o erro de outra forma
+
+            # Carregar tokenizer com fallbacks seguros e validação de caminho
+            tokenizer = None
+            tokenizer_loaded = False
+            tokenizer_files = ["tokenizer.json", "tokenizer_config.json", "vocab.json", "special_tokens_map.json", "merges.txt", "added_tokens.json"]
+            
+            # Verificar a existência de arquivos comuns de tokenizer
+            has_tokenizer_files = False
+            if os.path.isdir(model_path):
+                for f_name in tokenizer_files:
+                    if os.path.exists(os.path.join(model_path, f_name)):
+                        has_tokenizer_files = True
+                        break
+            
+            if not has_tokenizer_files:
+                logger.warning(f"⚠️ Nenhum arquivo de tokenizer comum encontrado em {model_path}. Tentando carregar mesmo assim, mas pode falhar.")
+
             try:
-                logger.info(f"🔄 Tentando carregar AutoTokenizer de: {model_path} (use_fast=True)")
+                logger.info(f"🔧 Tentando carregar AutoTokenizer de: {model_path} (use_fast=False)")
                 if not isinstance(model_path, str):
-                    raise TypeError(f"model_path para AutoTokenizer.from_pretrained (use_fast=True) não é uma string. Tipo: {type(model_path)}, Valor: {model_path}")
+                    raise TypeError(f"model_path para AutoTokenizer.from_pretrained (use_fast=False) não é uma string. Tipo: {type(model_path)}, Valor: {model_path}")
                 tokenizer = AutoTokenizer.from_pretrained(
                     model_path,
                     trust_remote_code=True,
                     local_files_only=True,
-                    use_fast=True
+                    use_fast=False  # Evitar problemas com tokenizers rápidos
                 )
-                logger.info("✅ AutoTokenizer (fast) carregado")
+                logger.info("✅ AutoTokenizer carregado")
                 tokenizer_loaded = True
-            except Exception as e2:
-                logger.warning(f"⚠️ AutoTokenizer (use_fast=True) falhou para {model_path}: {e2}")
+            except Exception as e1:
+                logger.warning(f"⚠️ AutoTokenizer (use_fast=False) falhou para {model_path}: {e1}")
                 try:
-                    # Tentar LlamaTokenizer como fallback
-                    from transformers import LlamaTokenizer
-                    logger.info(f"🔄 Tentando carregar LlamaTokenizer de: {model_path}")
+                    logger.info(f"🔄 Tentando carregar AutoTokenizer de: {model_path} (use_fast=True)")
                     if not isinstance(model_path, str):
-                        raise TypeError(f"model_path para LlamaTokenizer.from_pretrained não é uma string. Tipo: {type(model_path)}, Valor: {model_path}")
-                    tokenizer = LlamaTokenizer.from_pretrained(
+                        raise TypeError(f"model_path para AutoTokenizer.from_pretrained (use_fast=True) não é uma string. Tipo: {type(model_path)}, Valor: {model_path}")
+                    tokenizer = AutoTokenizer.from_pretrained(
                         model_path,
                         trust_remote_code=True,
-                        local_files_only=True
+                        local_files_only=True,
+                        use_fast=True
                     )
-                    logger.info("✅ LlamaTokenizer carregado")
+                    logger.info("✅ AutoTokenizer (fast) carregado")
                     tokenizer_loaded = True
-                except Exception as e3:
-                    logger.error(f"❌ Todos os tokenizers falharam para {model_path}: {e3}")
-                    logger.error("🔍 Possíveis causas para falha do tokenizer:")
-                    logger.error("   - Caminho do modelo incorreto ou não é um diretório válido.")
-                    logger.error("   - Arquivos de configuração do tokenizer ausentes, corrompidos ou em formato inesperado (e.g., 'not a string' em um campo que espera string).")
-                    logger.error("   - O modelo foi salvo de forma incompleta ou com uma estrutura de diretório não padrão.")
-                    logger.error("   - Versão incompatível da biblioteca transformers.")
-                    tokenizer = None
-        
-        if not tokenizer_loaded:
-            logger.warning(f"⚠️ Nenhum tokenizer foi carregado para o modelo em {model_path}. A funcionalidade de tokenização pode ser limitada ou ausente.")
-            # O aplicativo pode continuar, mas com avisos claros sobre a falta do tokenizer.
-            # Se a aplicação *exige* um tokenizer, pode-se retornar False aqui.
-            # Por enquanto, vamos permitir que continue, mas com o tokenizer como None.
-        
-        # Carregar modelo com configurações otimizadas para CUDA
-        cuda_available = torch.cuda.is_available()
-        logger.info(f"🎮 CUDA disponível: {cuda_available}")
-        
-        if cuda_available:
-            # Configurações otimizadas para GPU
-            model = AutoModelForCausalLM.from_pretrained(
-                model_path,
-                torch_dtype=torch.float16,
-                device_map="auto",
-                trust_remote_code=True,
-                low_cpu_mem_usage=True,
-                local_files_only=True,
-                max_memory={0: "6GB"} if torch.cuda.device_count() > 0 else None,
-                use_safetensors=True
-            )
+                except Exception as e2:
+                    logger.warning(f"⚠️ AutoTokenizer (use_fast=True) falhou para {model_path}: {e2}")
+                    try:
+                        # Tentar LlamaTokenizer como fallback
+                        from transformers import LlamaTokenizer
+                        logger.info(f"🔄 Tentando carregar LlamaTokenizer de: {model_path}")
+                        if not isinstance(model_path, str):
+                            raise TypeError(f"model_path para LlamaTokenizer.from_pretrained não é uma string. Tipo: {type(model_path)}, Valor: {model_path}")
+                        tokenizer = LlamaTokenizer.from_pretrained(
+                            model_path,
+                            trust_remote_code=True,
+                            local_files_only=True
+                        )
+                        logger.info("✅ LlamaTokenizer carregado")
+                        tokenizer_loaded = True
+                    except Exception as e3:
+                        logger.error(f"❌ Todos os tokenizers falharam para {model_path}: {e3}")
+                        logger.error("🔍 Possíveis causas para falha do tokenizer:")
+                        logger.error("   - Caminho do modelo incorreto ou não é um diretório válido.")
+                        logger.error("   - Arquivos de configuração do tokenizer ausentes, corrompidos ou em formato inesperado (e.g., 'not a string' em um campo que espera string).")
+                        logger.error("   - O modelo foi salvo de forma incompleta ou com uma estrutura de diretório não padrão.")
+                        logger.error("   - Versão incompatível da biblioteca transformers.")
+                        tokenizer = None
             
-            # Garantir que o modelo está na GPU
-            if hasattr(model, 'to') and not next(model.parameters()).is_cuda:
-                try:
-                    model = model.to('cuda')
-                    logger.info("🎮 Modelo movido para GPU")
-                except Exception as e:
-                    logger.warning(f"⚠️ Não foi possível mover para GPU: {e}")
-        else:
-            # Configurações para CPU
-            model = AutoModelForCausalLM.from_pretrained(
-                model_path,
-                torch_dtype=torch.float32,
-                device_map="cpu",
-                trust_remote_code=True,
-                low_cpu_mem_usage=True,
-                local_files_only=True,
-                use_safetensors=True
-            )
-        
-        model.eval()
+            if not tokenizer_loaded:
+                logger.warning(f"⚠️ Nenhum tokenizer foi carregado para o modelo em {model_path}. A funcionalidade de tokenização pode ser limitada ou ausente.")
+                # O aplicativo pode continuar, mas com avisos claros sobre a falta do tokenizer.
+                # Se a aplicação *exige* um tokenizer, pode-se retornar False aqui.
+                # Por enquanto, vamos permitir que continue, mas com o tokenizer como None.
+            
+            # Carregar modelo com configurações otimizadas para CUDA
+            cuda_available = torch.cuda.is_available()
+            logger.info(f"🎮 CUDA disponível: {cuda_available}")
+            
+            if cuda_available:
+                # Configurações otimizadas para GPU
+                model = AutoModelForCausalLM.from_pretrained(
+                    model_path,
+                    torch_dtype=torch.float16,
+                    device_map="auto",
+                    trust_remote_code=True,
+                    low_cpu_mem_usage=True,
+                    local_files_only=True,
+                    max_memory={0: "6GB"} if torch.cuda.device_count() > 0 else None,
+                    use_safetensors=True
+                )
+                
+                # Garantir que o modelo está na GPU
+                if hasattr(model, 'to') and not next(model.parameters()).is_cuda:
+                    try:
+                        model = model.to('cuda')
+                        logger.info("🎮 Modelo movido para GPU")
+                    except Exception as e:
+                        logger.warning(f"⚠️ Não foi possível mover para GPU: {e}")
+            else:
+                # Configurações para CPU
+                model = AutoModelForCausalLM.from_pretrained(
+                    model_path,
+                    torch_dtype=torch.float32,
+                    device_map="cpu",
+                    trust_remote_code=True,
+                    low_cpu_mem_usage=True,
+                    local_files_only=True,
+                    use_safetensors=True
+                )
+            
+            model.eval()
 
-        app_state['chat_model'] = model
-        app_state['chat_tokenizer'] = tokenizer
-        app_state['model_type'] = 'hf'
+            app_state['chat_model'] = model
+            app_state['chat_tokenizer'] = tokenizer
+            app_state['model_type'] = 'hf'
 
-        logger.info("✅ Modelo HF carregado com sucesso")
-        cleanup_memory()
-        return True
-        
+            logger.info("✅ Modelo HF carregado com sucesso")
+            cleanup_memory()
+            return True
+            
+        except Exception as e:
+            logger.error(f"❌ Erro HF: {e}")
+            logger.error(f"Tipo de erro: {type(e).__name__}")
+            if "Repo id must use alphanumeric chars" in str(e):
+                logger.error("💡 Dica: Este arquivo não é um modelo HuggingFace válido")
+            return False
+
     except Exception as e:
-        logger.error(f"❌ Erro HF: {e}")
-        logger.error(f"Tipo de erro: {type(e).__name__}")
-        if "Repo id must use alphanumeric chars" in str(e):
-            logger.error("💡 Dica: Este arquivo não é um modelo HuggingFace válido")
+        logger.error(f"❌ Erro fatal: {e}")
+        import traceback
+        traceback.print_exc()
         return False
 
 
@@ -1898,59 +1840,18 @@ def estimate_conversion_size():
 @app.route('/create_model_with_training', methods=['POST'])
 def create_model_with_training():
     """
-    🚀 USBABC V2.0 - Criação de modelo com treinamento automático
-    Sistema completamente redesenhado com arquitetura modular
+    MISSÃO 1: Cria modelo do zero com treinamento automático
+    Incorpora todos os arquivos da pasta /dados e gera modelo .GGUF
     """
     try:
         data = request.json or {}
         
         def create_and_train_thread():
-            """Thread para criar e treinar o modelo usando sistema V2.0"""
+            """Thread para criar e treinar o modelo automaticamente"""
             try:
-                if USBABC_V2_AVAILABLE:
-                    # ===== SISTEMA V2.0 =====
-                    logger.info("🚀 Usando sistema USBABC V2.0")
-                    
-                    socketio.emit('model_creation_status', {
-                        'status': '🚀 Iniciando sistema USBABC V2.0...',
-                        'progress': 5
-                    })
-                    
-                    # Usar Flask Integration V2.0
-                    result = flask_integration.create_model_with_training(
-                        training_data_path=None,  # Processará pasta dados automaticamente
-                        model_name=f"usbabc_v2_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-                    )
-                    
-                    if result['success']:
-                        socketio.emit('model_creation_status', {
-                            'status': '✅ Modelo V2.0 criado com sucesso!',
-                            'progress': 100,
-                            'model_path': result['model_path'],
-                            'gguf_path': result.get('gguf_path'),
-                            'package_path': result.get('package_path'),
-                            'validation_passed': result.get('validation_passed', False)
-                        })
-                        
-                        logger.info(f"✅ Modelo V2.0 criado: {result['model_path']}")
-                        return
-                    else:
-                        logger.error(f"❌ Falha no sistema V2.0: {result.get('error')}")
-                        # Fallback para sistema legado
-                        socketio.emit('model_creation_status', {
-                            'status': '⚠️ Fallback para sistema legado...',
-                            'progress': 10
-                        })
-                
-                # ===== SISTEMA LEGADO (FALLBACK) =====
-                if not LEGACY_SYSTEM_AVAILABLE:
-                    raise Exception("Nenhum sistema disponível (V2.0 e legado falharam)")
-                
-                logger.info("⚠️ Usando sistema legado como fallback")
-                
                 # Etapa 1: Processar todos os dados da pasta /dados
                 socketio.emit('model_creation_status', {
-                    'status': '🔍 Processando dados (sistema legado)...',
+                    'status': '🔍 Processando todos os arquivos da pasta /dados...',
                     'progress': 10
                 })
                 
@@ -1959,11 +1860,11 @@ def create_model_with_training():
                 
                 # Etapa 2: Criar modelo base USBABC
                 socketio.emit('model_creation_status', {
-                    'status': '🗿 Criando modelo base (sistema legado)...',
+                    'status': '🗿 Criando modelo USBABC base...',
                     'progress': 30
                 })
                 
-                model_name = f"usbabc_legacy_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+                model_name = f"usbabc_trained_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
                 model_path = Path('modelos') / model_name
                 model_path.mkdir(parents=True, exist_ok=True)
                 
@@ -1972,14 +1873,14 @@ def create_model_with_training():
                 model, tokenizer = create_small_portuguese_model(save_path=str(model_path))
                 
                 socketio.emit('model_creation_status', {
-                    'status': '✅ Modelo base criado (sistema legado)',
+                    'status': '✅ Modelo base criado com sucesso',
                     'progress': 50
                 })
                 
                 # Etapa 3: TREINAR modelo com dados (se houver)
                 if training_data and len(training_data) > 0:
                     socketio.emit('model_creation_status', {
-                        'status': f'🚀 Treinamento com {len(training_data)} exemplos (legado)...',
+                        'status': f'🚀 Iniciando treinamento com {len(training_data)} exemplos...',
                         'progress': 55
                     })
                     

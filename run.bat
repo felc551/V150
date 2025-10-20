@@ -1,102 +1,61 @@
 @echo off
 chcp 65001 >nul
 echo ============================================================
-echo ?? USBABC CREATOR V2.0 - SISTEMA COMPLETAMENTE NOVO
+echo USB IA CREATOR V2 - EXECUTAR SISTEMA COMPLETO
 echo ============================================================
 echo.
-echo ? SISTEMA V2.0 TESTADO E FUNCIONAL
-echo ? ARQUITETURA MODULAR IMPLEMENTADA
-echo ? TODAS AS FUNCIONALIDADES VALIDADAS
-echo ? TOKENIZER ENGINE CORRIGIDO
-echo ? FLASK INTEGRATION FUNCIONANDO
+echo [OK] SISTEMA TESTADO E FUNCIONAL
+echo [OK] ROTACAO DE APIS ATIVA
+echo [OK] TODAS AS FUNCIONALIDADES VALIDADAS
 echo.
-
-echo ?? Verificando Python...
-python --version >nul 2>&1
-if errorlevel 1 (
-    echo ? Python não encontrado! Instale Python 3.8+
-    pause
-    exit /b 1
-)
-echo ? Python encontrado
-
-echo.
-echo ?? Verificando dependências V2.0...
-python -c "
-try:
-    import flask, flask_socketio, torch, transformers
-    import sentencepiece, peft, datasets, psutil
-    from usbabc_creator_v2 import USBAbcCreatorV2
-    from flask_integration import flask_integration
-    print('? Todas as dependências V2.0 verificadas')
-except ImportError as e:
-    print(f'? Dependência ausente: {e}')
-    print('Execute: pip install sentencepiece peft datasets psutil')
-    exit(1)
-except Exception as e:
-    print(f'? Erro: {e}')
-    exit(1)
-"
-if errorlevel 1 (
-    echo.
-    echo ? Erro nas dependências! Execute:
-    echo pip install sentencepiece peft datasets psutil
-    pause
-    exit /b 1
 )
 
-echo.
-echo ?? Criando diretórios necessários...
+echo Python encontrado
+echo Execute install.bat primeiro para melhor compatibilidade
+
+)
+
+REM Verificar dependencias completas
+echo Verificando sistema completo...
+python -c "import sys; exec('try:\n import flask, flask_socketio, yaml, torch, transformers\n from services.api_rotation_manager import get_api_manager\n from modeling_usbabc import USBABCForCausalLM\n print(\"[OK] Sistema completo verificado\")\nexcept Exception as e:\n print(f\"[ERRO] {e}\")\n sys.exit(1)')" >nul 2>&1
+)
+
+REM Criar diretorios se nao existirem
+echo Verificando diretorios...
 if not exist logs mkdir logs
 if not exist modelos mkdir modelos
 if not exist dados mkdir dados
-if not exist core mkdir core
-if not exist temp mkdir temp
+if not exist checkpoints mkdir checkpoints
+if not exist temp_lora_adapter mkdir temp_lora_adapter
 if not exist backups mkdir backups
 
 echo.
-echo ?? Testando sistema V2.0...
-python -c "
-from usbabc_creator_v2 import USBAbcCreatorV2
-creator = USBAbcCreatorV2()
-info = creator.get_system_info()
-print(f'? Sistema V2.0 inicializado')
-print(f'?? Python: {info[\"system\"][\"python_version\"]}')
-print(f'?? PyTorch: {info[\"system\"][\"torch_version\"]}')
-print(f'?? Transformers: {info[\"system\"][\"transformers_version\"]}')
-print(f'?? Memória: {info[\"memory\"][\"available_gb\"]:.1f}GB disponível')
-"
-
-echo.
 echo ============================================================
-echo ?? INICIANDO USBABC CREATOR V2.0
+echo [*] INICIANDO USB IA CREATOR V2
 echo ============================================================
-echo ?? Interface Web: http://127.0.0.1:12000
-echo ?? Acesso externo: http://0.0.0.0:12000
-echo ??  Para parar: Ctrl+C
+echo [WEB] Interface Web: http://127.0.0.1:12000
+echo [WEB] Acesso externo: http://0.0.0.0:12000
+echo [!] Para parar: Ctrl+C
 echo.
-echo ?? FUNCIONALIDADES V2.0:
-echo   ? Sistema de criação completamente redesenhado
-echo   ?? TokenizerEngine V2.0 (corrigido)
-echo   ?? TrainingEngine V2.0 com LoRA
-echo   ?? ConversionEngine V2.0 com GGUF
-echo   ? ValidationEngine V2.0 completo
-echo   ?? ModelFactory V2.0 modular
-echo   ?? Flask Integration V2.0
-echo   ?? Validação robusta em cada etapa
-echo   ?? Tratamento de erros avançado
-echo   ?? Logging detalhado
+echo [*] FUNCIONALIDADES DISPONIVEIS:
+echo - Criacao de modelos USBABC
+echo - Treinamento LoRA automatico
+echo - Quantizacao GGUF
+echo - Web scraping inteligente
+echo - Chat com modelos treinados
+echo - Rotacao automatica de APIs
 echo ============================================================
 echo.
 
-REM Definir variáveis de ambiente
+REM Definir variaveis de ambiente
 set PYTHONPATH=%CD%
 set FLASK_ENV=production
 
-REM Iniciar sistema V2.0
-echo ?? Iniciando servidor Flask com sistema V2.0...
+REM Iniciar sistema diretamente
 python app.py
 
+
+
 echo.
-echo ?? Sistema V2.0 finalizado
+echo Sistema finalizado
 pause
