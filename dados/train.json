@@ -1,0 +1,22 @@
+[
+  {
+    "input": "Qual é a capital do Brasil?",
+    "output": "A capital do Brasil é Brasília."
+  },
+  {
+    "input": "Quem descobriu o Brasil?",
+    "output": "O Brasil foi descoberto por Pedro Álvares Cabral em 1500."
+  },
+  {
+    "input": "Qual é a maior cidade do Brasil?",
+    "output": "A maior cidade do Brasil é São Paulo."
+  },
+  {
+    "input": "Quantos estados tem o Brasil?",
+    "output": "O Brasil tem 26 estados e 1 Distrito Federal."
+  },
+  {
+    "input": "Qual é a língua oficial do Brasil?",
+    "output": "A língua oficial do Brasil é o português."
+  }
+]
